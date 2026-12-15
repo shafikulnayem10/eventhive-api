@@ -20,6 +20,7 @@ if (!Number.isInteger(port) || port <= 0) {
 
 export const env = {
   port,
+  databaseUrl: getEnv("DATABASE_URL"),
   jwtSecret: getEnv("JWT_SECRET"),
   jwtExpiresIn: getEnv("JWT_EXPIRES_IN"),
 };
