@@ -11,3 +11,10 @@ export const createBooking: RequestHandler = async (req, res) => {
 
   sendResponse(res, 201, "Tickets booked successfully", booking);
 };
+
+export const getMyBookings: RequestHandler = async (req, res) => {
+  const user = getAuthUser(req);
+  const bookings = await bookingService.getUserBookings(user.id);
+
+  sendResponse(res, 200, "Bookings retrieved successfully", bookings);
+};
