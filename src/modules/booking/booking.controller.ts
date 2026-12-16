@@ -1,0 +1,13 @@
+import type { RequestHandler } from "express";
+import { getAuthUser } from "../../middleware/auth.middleware";
+import { sendResponse } from "../../utils/sendResponse";
+import * as bookingService from "./booking.service";
+import type { CreateBookingBody } from "./booking.validation";
+
+export const createBooking: RequestHandler = async (req, res) => {
+  const body: CreateBookingBody = req.body;
+  const user = getAuthUser(req);
+  const booking = await bookingService.createBooking(body, user.id);
+
+  sendResponse(res, 201, "Tickets booked successfully", booking);
+};
