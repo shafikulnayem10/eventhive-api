@@ -37,8 +37,15 @@ export const createEventBodySchema = z.object({
   price: priceSchema,
 });
 
+export const updateEventBodySchema = createEventBodySchema.partial().refine(
+  (body) => Object.keys(body).length > 0,
+  { message: "At least one field is required", path: ["body"] },
+);
+
 export const listEventsQuerySchema = z.object({
   search: z.string({ error: "Search must be a single text value" }).optional(),
 });
 
 export type CreateEventBody = z.infer<typeof createEventBodySchema>;
+
+export type UpdateEventBody = z.infer<typeof updateEventBodySchema>;
