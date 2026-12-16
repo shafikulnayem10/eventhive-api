@@ -18,3 +18,11 @@ export const getMyBookings: RequestHandler = async (req, res) => {
 
   sendResponse(res, 200, "Bookings retrieved successfully", bookings);
 };
+
+
+export const cancelBooking: RequestHandler = async (req, res) => {
+  const user = getAuthUser(req);
+  const booking = await bookingService.cancelBooking(Number(req.params.id), user.id);
+
+  sendResponse(res, 200, "Booking cancelled successfully", booking);
+};

@@ -3,6 +3,8 @@ import { AppError } from "../../utils/AppError";
 import type { CreateBookingBody } from "./booking.validation";
 
 const NUMERIC_OVERFLOW_CODE = "22003";
+const BOOKING_COLUMNS = `id, event_id, attendee_id, tickets_booked, total_price,
+  status, created_at, updated_at`;
 
 export interface BookingRecord {
   id: number;
@@ -142,4 +144,76 @@ export async function getUserBookings(attendeeId: number): Promise<BookingListIt
     status: row.status,
     created_at: row.created_at,
   }));
+}
+
+export async function cancelBooking(
+  bookingId: number,
+  userId: number,
+): Promise<BookingRecord> {
+  return withTransaction(async (client) => {
+    const lookupResult = await client.query<{ event_id: number; attendee_id: number }>(
+      `SELECT event_id, attendee_id
+       FROM bookings
+       WHERE id = $1`,
+      [bookingId],
+    );
+
+    const found = lookupResult.rows[0];
+
+    if (!found) {
+      throw new AppError(404, "Booking not found");
+    }
+
+    if (found.attendee_id !== userId) {
+      throw new AppError(403, "You can only cancel your own bookings");
+    }
+
+    const eventResult = await client.query<{ date: Date }>(
+      `SELECT date
+       FROM events
+       WHERE id = $1
+       FOR UPDATE`,
+      [found.event_id],
+    );
+
+    const bookingResult = await client.query<BookingRecord>(
+      `SELECT ${BOOKING_COLUMNS}
+       FROM bookings
+       WHERE id = $1
+       FOR UPDATE`,
+      [bookingId],
+    );
+
+    const event = eventResult.rows[0];
+    const booking = bookingResult.rows[0];
+
+    if (!event || !booking) {
+      throw new AppError(404, "Booking not found");
+    }
+
+    if (booking.status === "cancelled") {
+      throw new AppError(409, "Booking is already cancelled");
+    }
+
+    if (event.date.getTime() <= Date.now()) {
+      throw new AppError(400, "Cannot cancel a booking for an event that has already passed");
+    }
+
+    const updatedResult = await client.query<BookingRecord>(
+      `UPDATE bookings
+       SET status = 'cancelled', updated_at = NOW()
+       WHERE id = $1
+       RETURNING ${BOOKING_COLUMNS}`,
+      [bookingId],
+    );
+
+    await client.query(
+      `UPDATE events
+       SET available_seats = available_seats + $1, updated_at = NOW()
+       WHERE id = $2`,
+      [booking.tickets_booked, booking.event_id],
+    );
+
+    return updatedResult.rows[0];
+  });
 }
